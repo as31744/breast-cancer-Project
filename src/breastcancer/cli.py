@@ -368,14 +368,57 @@ def data_report() -> None:
     console.print(f"Wrote {out}")
 
 
-def _not_implemented(task: str) -> None:
-    console.print(f"not implemented yet (task {task})")
+# --------------------------------------------------------------------------- train
 
 
 @app.command()
-def train() -> None:
-    """Train ResNet-101 or ViT-B/16 (task 05)."""
-    _not_implemented("05")
+def train(
+    model: str = typer.Option(..., "--model", help="resnet101 or vit_b16"),
+    epochs: int | None = typer.Option(None, help="Default: training.epochs (12)."),
+    batch_size: int | None = typer.Option(None, help="Default: training.batch_size (16)."),
+    lr: float | None = typer.Option(None, help="Default: training.lr (1e-4)."),
+    limit: int | None = typer.Option(None, help="Use at most N images per split (smoke run)."),
+    source: str = typer.Option("busi", help="busi or synthetic"),
+    pretrained: bool = typer.Option(True, "--pretrained/--no-pretrained"),
+    device: str = typer.Option("auto", help="auto, cpu, cuda or mps"),
+    cosine: bool = typer.Option(True, "--cosine/--no-cosine", help="Cosine LR schedule."),
+    num_workers: int = typer.Option(0, help="DataLoader worker processes."),
+) -> None:
+    """Train ResNet-101 or ViT-B/16. Full training belongs in Colab; locally use --limit."""
+    from breastcancer.models.factory import MODEL_NAMES
+    from breastcancer.training.loop import train as run_training
+
+    if model not in MODEL_NAMES:
+        console.print(f"[red]--model must be one of {', '.join(MODEL_NAMES)}[/red]")
+        raise typer.Exit(code=2)
+    if source not in {"busi", "synthetic"}:
+        console.print("[red]--source must be busi or synthetic[/red]")
+        raise typer.Exit(code=2)
+    settings = get_settings()
+    try:
+        result = run_training(
+            model,  # type: ignore[arg-type]
+            epochs=epochs or settings.training.epochs,
+            lr=lr or settings.training.lr,
+            batch_size=batch_size or settings.training.batch_size,
+            limit=limit,
+            source=source,  # type: ignore[arg-type]
+            pretrained=pretrained,
+            device_name=device,
+            cosine=cosine,
+            num_workers=num_workers,
+        )
+    except FileNotFoundError as error:
+        console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=1) from error
+    m = result.val_metrics
+    console.print(
+        f"run {result.run_id}: best epoch {result.best_epoch}, val recall {_fmt(m.recall)}, "
+        f"val accuracy {_fmt(m.accuracy)}, AUC {_fmt(m.auc)}, "
+        f"thresholds T_LOW={result.thresholds.t_low:.2f} T_HIGH={result.thresholds.t_high:.2f}"
+        + (" [SMOKE RUN - not a real result]" if result.smoke else "")
+    )
+    console.print(f"checkpoint: {result.checkpoint_path}")
 
 
 if __name__ == "__main__":  # pragma: no cover

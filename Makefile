@@ -50,6 +50,8 @@ data:
 	$(UV) run bc data split
 	$(UV) run bc data report
 
-## Tiny training run for both models (CPU, synthetic data, 1 epoch).
+## Tiny training run for both models (synthetic data, 32 images, 1 epoch, random weights).
+## This only proves the code runs; it is NOT a real training.
 smoke:
-	@echo "not implemented yet (task 05)"
+	$(UV) run bc train --model resnet101 --epochs 1 --limit 32 --source synthetic --no-pretrained
+	$(UV) run bc train --model vit_b16 --epochs 1 --limit 32 --source synthetic --no-pretrained

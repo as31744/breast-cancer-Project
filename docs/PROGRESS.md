@@ -10,7 +10,7 @@ Work in progress: tasks are executed in order from `tasks/00_PLAN.md`.
 | 02 | Data model | DONE | `make check` (39 passed), `bc db init && bc db show` |
 | 03 | Synthetic + baseline | DONE | `make check` (63 passed), `make baseline-synthetic`, `bc baseline test-log` (11/11) |
 | 04 | BUSI pipeline | DONE | `make check` (90 passed), `make data` on real BUSI, `artifacts/reports/dataset_report.md` |
-| 05 | Training code | TODO | |
+| 05 | Training code | DONE (smoke-tested only) | `make check` (100 passed), `make smoke`, `bc db show` |
 | 06 | Evaluation | TODO | |
 | 07 | App | TODO | |
 | 08 | Colab + docs | TODO | |
@@ -94,6 +94,28 @@ Work in progress: tasks are executed in order from `tasks/00_PLAN.md`.
       synthetic-data rule calls almost everything "Po".
     - `baseline_majority`: recall 0.000, accuracy 0.718.
 - Open issues: none. `BLOCKED.md` was not needed (download succeeded).
+
+### 2026-12-09 — Task 05
+- **No full training has been run.** Only smoke runs (random weights, 1 epoch, ≤ 32 synthetic
+  images, CPU). Their metrics are meaningless and are marked `smoke = true` everywhere.
+- Built: `models/factory.py` (ResNet-101 / ViT-B/16, torchvision weights, 1-logit head,
+  `pretrained=False` path), `training/loop.py` (class-weighted `BCEWithLogitsLoss`, AdamW,
+  optional cosine schedule, AMP only on CUDA, gradient clipping 1.0, early stopping on val loss
+  with best-weight restore, per-epoch rich log, checkpoint with metadata, `model_runs` row and
+  val predictions; the AI learning step is marked with a comment block), `training/early_stopping.py`,
+  `training/checkpoint.py` (safe `weights_only` loading, git commit hash),
+  `data/registry.py` (registers synthetic images before predictions reference them),
+  CLI `bc train`, `make smoke`.
+  Also written now because training needs them (tested in task 06): `evaluation/thresholds.py`
+  (thresholds tuned on val and stored in `params_json` + checkpoint) and `inference/triage.py`.
+- Commands run and real results:
+  - `make check` → ruff OK, mypy OK (36 files), pytest: 100 passed, coverage 93 %.
+  - `make smoke` → both models trained 1 epoch on 24 synthetic train images and were evaluated
+    on the 6 synthetic val images (≈ 1 min in total on CPU). Two `model_runs` rows with
+    `smoke = true`, two checkpoints in `artifacts/checkpoints/`. Threshold tuning fell back to
+    (0.35, 0.65) for both and logged the reason (an untrained model on 6 images cannot meet
+    the constraints), as specified.
+- Open issues: none.
 
 ## Human actions needed
 - None yet.

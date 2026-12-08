@@ -219,7 +219,8 @@ All eight tasks are implemented, tested and committed (`make check`: ruff OK, my
     `01_make_check.txt` (153 passed), `02_baseline_synthetic.txt`, `03_db_show.txt`,
     `04_compare_val.txt` (same BUSI baseline values as task 04; model rows are smoke rows on
     synthetic data, labelled as such, with the mixed-data warning).
-  - `git ls-files | grep -E '\.(pt|db|png|jpg)$' || echo "clean"` → see the commit of this task.
+  - `git ls-files | grep -E '\.(pt|db|png|jpg)$' || echo "clean"` → `clean` (after the task 08
+    commits); no `kaggle.json`, `.env`, `data/` or `artifacts/` path is tracked either.
 - Open issues:
   - The notebook has not been run in Colab (by design: no full training here). The first real
     run may show Colab-specific problems; each step is a single `bc` command, so a failing step

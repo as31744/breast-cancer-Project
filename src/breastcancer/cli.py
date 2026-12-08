@@ -421,5 +421,151 @@ def train(
     console.print(f"checkpoint: {result.checkpoint_path}")
 
 
+# --------------------------------------------------------------------------- evaluation
+
+
+@app.command()
+def evaluate(
+    run: str | None = typer.Option(None, "--run", help="Model run id (default: best val AUC)."),
+    split: str = typer.Option("val", help="val, or test together with --final"),
+    final: bool = typer.Option(False, "--final", help="Allow the test split (use once!)."),
+    with_baselines: bool = typer.Option(
+        True, "--with-baselines/--no-baselines", help="Final test: also run both baselines."
+    ),
+    device: str = typer.Option("auto", help="auto, cpu, cuda or mps"),
+) -> None:
+    """Evaluate a trained model with its tuned thresholds (confusion matrix + ROC)."""
+    from breastcancer.evaluation.evaluate import (
+        TestSetGuardError,
+        check_split_access,
+        choose_best_model_run,
+        evaluate_run,
+    )
+
+    try:
+        check_split_access(split, final)
+    except (TestSetGuardError, ValueError) as error:
+        console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=2) from error
+    settings = get_settings()
+    if run is None:
+        best = choose_best_model_run(settings)
+        if best is None:
+            console.print("[red]No trained (non-smoke) model run found: pass --run <id>.[/red]")
+            raise typer.Exit(code=1)
+        run = best.run_id
+        console.print(f"Using the model with the best val AUC: {run}")
+    try:
+        result = evaluate_run(run, split, final, settings, device)
+    except (KeyError, ValueError, FileNotFoundError) as error:
+        console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=1) from error
+    m = result.metrics
+    c = m.confusion
+    console.print(
+        f"{run} on {split}: n={m.n} recall={_fmt(m.recall)} precision={_fmt(m.precision)} "
+        f"accuracy={_fmt(m.accuracy)} f1={_fmt(m.f1)} auc={_fmt(m.auc)} "
+        f"uncertain_rate={_fmt(result.uncertain_rate)} "
+        f"(T_LOW={result.t_low:.2f}, T_HIGH={result.t_high:.2f}), "
+        f"{result.ms_per_image:.1f} ms/image"
+    )
+    console.print(f"TP={c.tp} FN={c.fn} FP={c.fp} TN={c.tn}")
+    for path in result.reports:
+        console.print(f"report: {path}")
+    if result.recorded_run_id:
+        console.print(f"[yellow]Test set used. Recorded as run {result.recorded_run_id}.[/yellow]")
+        if with_baselines and settings.splits_csv.exists():
+            from breastcancer.baseline.run import busi_items, run_baselines
+            from breastcancer.data.files import dataset_version
+
+            conn = _open_db()
+            report = run_baselines(
+                conn,
+                busi_items(settings.splits_csv, "test"),
+                "test",
+                dataset_version("busi", settings.splits_csv),
+                settings.baseline,
+                settings.reports_dir / "baseline_test_results.csv",
+            )
+            conn.close()
+            _print_baseline_report(report)
+
+
+@app.command()
+def compare(
+    split: str = typer.Option("val", help="val (or test after the final evaluation)"),
+    source: str = typer.Option("auto", help="auto (prefer BUSI, real runs), busi, synthetic"),
+) -> None:
+    """Compare baseline_majority, baseline_rule, resnet101 and vit_b16 on one split."""
+    from breastcancer.evaluation.compare import (
+        METRICS,
+        NOT_MEASURED,
+        method_label,
+        mixes_datasets,
+        select_runs,
+        write_comparison,
+    )
+    from breastcancer.evaluation.reports import plot_comparison
+
+    settings = get_settings()
+    conn = _open_db()
+    rows = select_runs(conn, split, source)
+    conn.close()
+    md_path, csv_path = write_comparison(rows, split, settings.reports_dir)
+
+    table = Table(title=f"Comparison on {split}")
+    for column in ("method", *METRICS, "ms/image", "params", "data"):
+        table.add_column(column)
+    for row in rows:
+        if row.run is None:
+            table.add_row(row.method, *([NOT_MEASURED] + [""] * (len(METRICS) + 2)))
+            continue
+        latency = row.latency_ms
+        n_params = row.n_parameters
+        table.add_row(
+            method_label(row),
+            *[_fmt(row.metric(m)) for m in METRICS],
+            "-" if latency is None else f"{latency:.1f}",
+            "-" if n_params is None else ("0" if n_params == 0 else f"{n_params / 1e6:.1f}M"),
+            row.run.dataset_version,
+        )
+    console.print(table)
+    if mixes_datasets(rows):
+        console.print(
+            "[yellow]Rows come from different datasets: compare only rows with the same "
+            "data value.[/yellow]"
+        )
+    measured = [
+        r for r in rows if r.run is not None and r.metric("recall") is not None
+        and r.metric("accuracy") is not None
+    ]  # fmt: skip
+    chart = plot_comparison(
+        [method_label(r).replace(" (smoke)", "\n(smoke)") for r in measured],
+        [float(r.metric("recall") or 0.0) for r in measured],
+        [float(r.metric("accuracy") or 0.0) for r in measured],
+        settings.kpi.recall_yes,
+        f"Recall and accuracy on {split}",
+        settings.reports_dir / f"compare_{split}.png",
+    )
+    console.print(f"Wrote {md_path}, {csv_path}" + (f" and {chart}" if chart else ""))
+
+
+@app.command()
+def gradcam(
+    run: str = typer.Option(..., "--run", help="ResNet-101 run id."),
+    n: int = typer.Option(8, "--n", help="Number of val images."),
+    device: str = typer.Option("auto", help="auto, cpu, cuda or mps"),
+) -> None:
+    """Grad-CAM overlays (where did ResNet-101 look?) for n val images."""
+    from breastcancer.evaluation.evaluate import gradcam_grid
+
+    try:
+        path = gradcam_grid(run, n=n, device_name=device)
+    except (KeyError, ValueError, FileNotFoundError) as error:
+        console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote {path}")
+
+
 if __name__ == "__main__":  # pragma: no cover
     app()

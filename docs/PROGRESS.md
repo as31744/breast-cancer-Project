@@ -11,7 +11,7 @@ Work in progress: tasks are executed in order from `tasks/00_PLAN.md`.
 | 03 | Synthetic + baseline | DONE | `make check` (63 passed), `make baseline-synthetic`, `bc baseline test-log` (11/11) |
 | 04 | BUSI pipeline | DONE | `make check` (90 passed), `make data` on real BUSI, `artifacts/reports/dataset_report.md` |
 | 05 | Training code | DONE (smoke-tested only) | `make check` (100 passed), `make smoke`, `bc db show` |
-| 06 | Evaluation | TODO | |
+| 06 | Evaluation | DONE | `make check` (125 passed), `bc compare --split val`, `bc evaluate`, `bc gradcam` |
 | 07 | App | TODO | |
 | 08 | Colab + docs | TODO | |
 
@@ -116,6 +116,34 @@ Work in progress: tasks are executed in order from `tasks/00_PLAN.md`.
     (0.35, 0.65) for both and logged the reason (an untrained model on 6 images cannot meet
     the constraints), as specified.
 - Open issues: none.
+
+### 2026-12-09 — Task 06
+- Built: `evaluation/metrics.py` (recall, precision, accuracy, F1, ROC-AUC, confusion matrix,
+  uncertain rate; undefined → `None`), `evaluation/thresholds.py` (val-only tuning with a
+  documented fallback), `inference/triage.py` (p ≥ T_HIGH → yes, p ≤ T_LOW → no, else
+  uncertain), `evaluation/compare.py` (+ `bc compare`: Markdown, CSV and bar chart; missing
+  methods show `not yet measured`, smoke rows are labelled, mixed datasets are warned about),
+  `evaluation/evaluate.py` (+ `bc evaluate`: confusion-matrix and ROC PNGs; test split refused
+  without `--final`; the final run is recorded with `split = 'test'` and also runs both baselines
+  on BUSI test), `evaluation/gradcam.py` (+ `bc gradcam`: hooks on `layer4`, single-hue orange
+  overlay, IoU of the top 20 % heat pixels with the BUSI mask), `evaluation/reports.py`.
+- **Deviation from the task text (threshold tuning, step 2):** the spec asks for the *smallest*
+  T_HIGH > T_LOW with ≤ 20 % uncertain images. The uncertain share only grows with T_HIGH, so
+  the smallest value is always T_LOW + 0.01 and "I paqartë" would almost never be shown. The
+  code takes the **largest** T_HIGH that keeps the uncertain share ≤ 20 % (widest band within
+  the budget). The literal version is available as `tune_thresholds(..., band="narrowest")`
+  and is tested. Please confirm which one you want to present.
+- Commands run and real results:
+  - `make check` → ruff OK, mypy OK (40 files), pytest: 125 passed, coverage 92 %.
+  - `uv run bc compare --split val` after `make smoke` + `make baseline-synthetic`: BUSI rows
+    for the two baselines (see task 04), smoke rows for both models (synthetic data), and a
+    warning that the rows come from different datasets. With `--source synthetic` all four rows
+    use the same synthetic val split.
+  - `bc evaluate --run <resnet smoke run> --split val` → confusion matrix and ROC written;
+    `bc evaluate ... --split test` → refused, exit code 2.
+  - `bc gradcam --run <resnet smoke run> --n 8` → grid written (untrained weights, so the maps
+    are not meaningful; synthetic images have no masks, so no IoU).
+- Open issues: model metrics on BUSI: not yet measured (needs the Colab training).
 
 ## Human actions needed
 - None yet.

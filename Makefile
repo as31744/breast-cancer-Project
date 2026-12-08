@@ -36,7 +36,7 @@ check: lint type test
 
 ## Streamlit app.
 app:
-	@echo "not implemented yet (task 07)"
+	$(UV) run streamlit run app/streamlit_app.py
 
 ## Synthetic data + both non-AI baselines (all 36 images, then the synthetic val split).
 baseline-synthetic:

@@ -12,7 +12,7 @@ Work in progress: tasks are executed in order from `tasks/00_PLAN.md`.
 | 04 | BUSI pipeline | DONE | `make check` (90 passed), `make data` on real BUSI, `artifacts/reports/dataset_report.md` |
 | 05 | Training code | DONE (smoke-tested only) | `make check` (100 passed), `make smoke`, `bc db show` |
 | 06 | Evaluation | DONE | `make check` (125 passed), `bc compare --split val`, `bc evaluate`, `bc gradcam` |
-| 07 | App | TODO | |
+| 07 | App | DONE | `make check` (139 passed), `AppTest`, headless start (HTTP 200) |
 | 08 | Colab + docs | TODO | |
 
 ## Log
@@ -144,6 +144,29 @@ Work in progress: tasks are executed in order from `tasks/00_PLAN.md`.
   - `bc gradcam --run <resnet smoke run> --n 8` → grid written (untrained weights, so the maps
     are not meaningful; synthetic images have no masks, so no IoU).
 - Open issues: model metrics on BUSI: not yet measured (needs the Colab training).
+
+### 2026-12-09 — Task 07
+- Built: `inference/predictor.py` (the AI at inference time: `Predictor.from_checkpoint`,
+  `predict` → probability + triage + latency, Grad-CAM for ResNet-101),
+  `inference/service.py` (upload validation with Albanian messages: empty, not an image,
+  < 64 px, > 10 MB; result texts; non-AI baseline mode; logging to `inference_log` with only
+  the SHA-256), `app/streamlit_app.py` (Albanian UI: model choice in the sidebar with date and
+  val recall, "Modeli nuk është trajnuar ende" + only "Baza pa IA" when there is no checkpoint,
+  a red warning when a smoke checkpoint is chosen, result card, confidence bar, thresholds,
+  latency, Grad-CAM toggle, fixed disclaimer, `st.cache_resource`), `.streamlit/config.toml`
+  (10 MB upload limit, no usage stats), JSON metadata sidecar next to each checkpoint so the
+  model list loads fast, `make app`.
+- Commands run and real results:
+  - `make check` → ruff OK, mypy OK (42 files), pytest: 139 passed.
+  - `AppTest` (`streamlit.testing.v1`): page loads without a checkpoint (baseline only) and
+    with a checkpoint (model listed, smoke warning shown).
+  - `uv run streamlit run app/streamlit_app.py --server.headless true` → reported
+    `Local URL: http://localhost:8599`, HTTP 200, `/_stcore/health` = ok, then stopped.
+  - Latency upload → result on this laptop CPU (model already loaded), image `malignant (1).png`:
+    ResNet-101 ≈ 160–210 ms, ViT-B/16 ≈ 250 ms, Baza pa IA ≈ 30 ms (KPI: < 3 s). Measured with
+    the untrained smoke checkpoints; the time does not depend on the weights.
+- Open issues: every new (file, model) pair is logged once per browser session; re-runs from
+  widget changes (e.g. the Grad-CAM toggle) are not logged again.
 
 ## Human actions needed
 - None yet.

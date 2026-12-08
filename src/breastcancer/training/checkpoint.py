@@ -7,6 +7,7 @@ Checkpoints are never committed to git.
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -41,7 +42,14 @@ def save_checkpoint(path: Path, model: nn.Module, metadata: dict[str, Any]) -> P
     path.parent.mkdir(parents=True, exist_ok=True)
     state = {name: tensor.detach().cpu() for name, tensor in model.state_dict().items()}
     torch.save({"state_dict": state, "metadata": metadata}, path)
+    # Small JSON copy of the metadata, so listing models does not load hundreds of MB.
+    metadata_path(path).write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     return path
+
+
+def metadata_path(path: Path) -> Path:
+    """``run.pt`` -> ``run.json`` (metadata sidecar next to the checkpoint)."""
+    return path.with_suffix(".json")
 
 
 def load_checkpoint(path: Path) -> tuple[dict[str, torch.Tensor], dict[str, Any]]:
@@ -51,7 +59,12 @@ def load_checkpoint(path: Path) -> tuple[dict[str, torch.Tensor], dict[str, Any]
 
 
 def read_metadata(path: Path) -> dict[str, Any]:
-    """Only the metadata of a checkpoint (used by the app's model list)."""
+    """Only the metadata of a checkpoint (used by the app's model list). Reads the JSON
+    sidecar when present, otherwise the checkpoint itself."""
+    sidecar = metadata_path(path)
+    if sidecar.exists():
+        loaded: dict[str, Any] = json.loads(sidecar.read_text(encoding="utf-8"))
+        return loaded
     return load_checkpoint(path)[1]
 
 

@@ -65,3 +65,13 @@ def relative_to_root(path: Path, root: Path) -> str:
         return path.resolve().relative_to(root.resolve()).as_posix()
     except ValueError:
         return path.resolve().as_posix()
+
+
+def resolve_from_root(path_text: str, root: Path) -> Path:
+    """Inverse of :func:`relative_to_root`: a stored relative path is read against ``root``.
+
+    This is what makes ``artifacts/`` portable: a checkpoint trained in Colab is stored as
+    ``artifacts/checkpoints/<run>.pt`` and is found again on the student's laptop.
+    """
+    path = Path(path_text)
+    return path if path.is_absolute() else root / path

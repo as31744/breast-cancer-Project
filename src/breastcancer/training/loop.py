@@ -16,9 +16,9 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader
 
-from breastcancer.config import Settings, get_settings
+from breastcancer.config import PROJECT_ROOT, Settings, get_settings
 from breastcancer.data.dataset import DataSource, UltrasoundDataset, make_loaders
-from breastcancer.data.files import dataset_version
+from breastcancer.data.files import dataset_version, relative_to_root
 from breastcancer.data.registry import register_records
 from breastcancer.db.connection import connect, transaction
 from breastcancer.db.repository import (
@@ -304,9 +304,11 @@ def train(
         },
     )
 
+    # Stored relative to the project root so the database still points at the right file
+    # after artifacts/ is copied from Colab to another machine.
     _record_run(
         run_id, model_name, params, version, val_set, probs, val_metrics, choice,
-        str(checkpoint_path), settings,
+        relative_to_root(checkpoint_path, PROJECT_ROOT), settings,
     )  # fmt: skip
     log.info("Saved %s and recorded run %s", checkpoint_path, run_id)
     return TrainResult(

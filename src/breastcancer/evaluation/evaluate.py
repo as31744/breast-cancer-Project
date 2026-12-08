@@ -18,7 +18,7 @@ from torch.utils.data import DataLoader
 
 from breastcancer.config import PROJECT_ROOT, Settings, get_settings
 from breastcancer.data.dataset import DataSource, UltrasoundDataset
-from breastcancer.data.files import dataset_version
+from breastcancer.data.files import dataset_version, resolve_from_root
 from breastcancer.data.registry import register_records
 from breastcancer.data.transforms import build_transforms
 from breastcancer.db.connection import connect, transaction
@@ -136,7 +136,7 @@ def evaluate_run(
     settings = settings or get_settings()
     run = _load_run(run_id, settings)
     device = get_device(device_name)
-    model, metadata = load_model(Path(str(run.checkpoint_path)), device)
+    model, metadata = load_model(resolve_from_root(str(run.checkpoint_path), PROJECT_ROOT), device)
     thresholds: dict[str, Any] = metadata.get("thresholds", {})
     t_low = float(thresholds.get("t_low", settings.thresholds.t_low))
     t_high = float(thresholds.get("t_high", settings.thresholds.t_high))
@@ -265,7 +265,7 @@ def gradcam_grid(
     if run.method != "resnet101":
         raise ValueError("Grad-CAM is implemented for ResNet-101 runs only")
     device = get_device(device_name)
-    model, metadata = load_model(Path(str(run.checkpoint_path)), device)
+    model, metadata = load_model(resolve_from_root(str(run.checkpoint_path), PROJECT_ROOT), device)
     cam = resnet_gradcam(model)
     img_size = int(metadata.get("img_size", settings.img_size))
     source = run_data_source(run)

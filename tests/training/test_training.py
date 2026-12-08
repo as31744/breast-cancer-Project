@@ -9,7 +9,8 @@ import pytest
 import torch
 from torch import nn
 
-from breastcancer.config import get_settings
+from breastcancer.config import PROJECT_ROOT, get_settings
+from breastcancer.data.files import resolve_from_root
 from breastcancer.db.connection import connect
 from breastcancer.db.repository import get_run, list_predictions
 from breastcancer.models.factory import build_model, count_parameters
@@ -140,7 +141,10 @@ def test_tiny_training_run_end_to_end(
     assert run.split == "val"
     assert run.params["smoke"] is True
     assert run.params["t_low"] == result.thresholds.t_low
-    assert run.checkpoint_path == result.checkpoint_path
+    # Stored relative to the project root when possible; it must point at the same file.
+    assert run.checkpoint_path is not None
+    stored = resolve_from_root(run.checkpoint_path, PROJECT_ROOT)
+    assert stored.resolve() == Path(result.checkpoint_path).resolve()
     predictions = list_predictions(conn, result.run_id)
     assert len(predictions) == 6  # synthetic val split: 2 per class
     assert all(p.probability is not None and 0 <= p.probability <= 1 for p in predictions)

@@ -38,9 +38,10 @@ check: lint type test
 app:
 	@echo "not implemented yet (task 07)"
 
-## Synthetic data + both non-AI baselines.
+## Synthetic data + both non-AI baselines (all 36 images, then the synthetic val split).
 baseline-synthetic:
-	@echo "not implemented yet (task 03)"
+	$(UV) run bc baseline synthetic
+	$(UV) run bc baseline run --source synthetic --split val
 
 ## BUSI download + ingest + split + report (needs Kaggle credentials).
 data:

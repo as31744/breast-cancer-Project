@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import logging
+import sys
 
 from rich.console import Console
 from rich.logging import RichHandler
 
-console = Console()
+# When output is redirected (CI, evidence files) use a wide console instead of 80 columns.
+console = Console(width=None if sys.stdout.isatty() else 160)
 
 _CONFIGURED = False
 

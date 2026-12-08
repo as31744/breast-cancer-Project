@@ -1,0 +1,93 @@
+[project]
+name = "breastcancer"
+version = "0.1.0"
+description = "Breast ultrasound classifier (Po/Jo): non-AI baseline, ResNet-101 and ViT-B/16, Streamlit app."
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+authors = [{ name = "Azemine Saiti" }]
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "pillow>=10.0",
+    "imagehash>=4.3",
+    "scikit-learn>=1.4",
+    "matplotlib>=3.8",
+    "torch>=2.3",
+    "torchvision>=0.18",
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "pyyaml>=6.0",
+    "typer>=0.12",
+    "rich>=13.7",
+    "streamlit>=1.36",
+    "kagglehub>=0.3",
+]
+
+[project.scripts]
+bc = "breastcancer.cli:app"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "ruff>=0.5",
+    "mypy>=1.10",
+    "pre-commit>=3.7",
+    "types-PyYAML>=6.0",
+    "pandas-stubs>=2.1",
+    "nbformat>=5.10",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/breastcancer"]
+
+# CPU-only PyTorch wheels everywhere uv installs (CI, laptops). Colab uses its own
+# pre-installed CUDA build because the notebook installs with pip, not uv.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+torchvision = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "N"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["breastcancer"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src/breastcancer"]
+mypy_path = "src"
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["torchvision.*", "imagehash.*", "streamlit.*", "sklearn.*", "kagglehub.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --cov=breastcancer --cov-report=term-missing:skip-covered"
+markers = ["slow: builds full-size models (a few seconds each)"]
+filterwarnings = ["ignore::DeprecationWarning:torchvision.*"]
+
+[tool.coverage.run]
+source = ["breastcancer"]
+omit = ["*/__main__.py"]

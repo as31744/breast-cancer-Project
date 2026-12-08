@@ -1,0 +1,32 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+dist/
+build/
+.ipynb_checkpoints/
+
+# --- macOS / Windows ---
+.DS_Store
+Thumbs.db
+
+# --- Project data and outputs: never in git (CLAUDE.md §7.4) ---
+# Anchored with "/" so that src/breastcancer/data/ (source code) is NOT ignored.
+/data/
+/artifacts/
+*.pt
+*.pth
+*.db
+
+# --- Secrets ---
+.env
+kaggle.json
+.streamlit/secrets.toml

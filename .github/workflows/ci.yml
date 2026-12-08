@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install Python 3.11
+        run: uv python install 3.11
+
+      # torch/torchvision come from the CPU-only PyTorch index (see [tool.uv.sources] in
+      # pyproject.toml), which keeps CI fast and small.
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Lint, type check, tests
+        run: make check
+
+      - name: No data, checkpoints, databases or secrets tracked
+        run: |
+          if git ls-files | grep -E '\.(pt|pth|db|png|jpg|jpeg)$|kaggle\.json$'; then
+            echo "Forbidden files are tracked by git"; exit 1
+          fi
+          echo "clean"

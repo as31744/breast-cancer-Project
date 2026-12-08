@@ -1,0 +1,51 @@
+# Project commands. Recipes are plain `uv run ...` lines so they work from bash, zsh,
+# PowerShell and cmd.exe alike.
+
+UV ?= uv
+
+.PHONY: help setup lint format type test check app baseline-synthetic data smoke
+
+help:
+	@echo "make setup | lint | format | type | test | check | app | baseline-synthetic | data | smoke"
+
+## Install dependencies (incl. dev tools) and the git pre-commit hook.
+setup:
+	$(UV) sync
+	$(UV) run pre-commit install
+
+## Ruff lint + format check.
+lint:
+	$(UV) run ruff check .
+	$(UV) run ruff format --check .
+
+## Auto-fix formatting and simple lint issues.
+format:
+	$(UV) run ruff format .
+	$(UV) run ruff check --fix .
+
+## Strict type check of src/breastcancer.
+type:
+	$(UV) run mypy
+
+## Unit + integration tests with coverage.
+test:
+	$(UV) run pytest
+
+## Everything CI runs.
+check: lint type test
+
+## Streamlit app.
+app:
+	@echo "not implemented yet (task 07)"
+
+## Synthetic data + both non-AI baselines.
+baseline-synthetic:
+	@echo "not implemented yet (task 03)"
+
+## BUSI download + ingest + split + report (needs Kaggle credentials).
+data:
+	@echo "not implemented yet (task 04)"
+
+## Tiny training run for both models (CPU, synthetic data, 1 epoch).
+smoke:
+	@echo "not implemented yet (task 05)"

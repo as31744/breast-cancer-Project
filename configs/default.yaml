@@ -1,0 +1,48 @@
+# Single source of truth for every project constant (CLAUDE.md §5).
+# Any value can be overridden with an environment variable, e.g.
+#   BC_SEED=7   or   BC_THRESHOLDS__T_LOW=0.30
+# Changing a value here means updating docs and tests too.
+
+seed: 42            # all randomness
+img_size: 224       # model input size (pixels, square)
+
+split:              # stratified on label
+  train: 0.70
+  val: 0.15
+  test: 0.15
+
+thresholds:         # triage: p >= t_high -> yes, p <= t_low -> no, else uncertain
+  t_low: 0.35
+  t_high: 0.65
+
+baseline:           # non-AI shape rule
+  dark_threshold: 60      # grey value < 60 is lesion
+  min_area: 20            # lesion area below this (px) means "no lesion"
+  irregularity_t: 1.60    # P^2 / (4*pi*A) >= 1.60 -> Yes
+  image_size: 128         # baseline works on 128x128 grey images
+
+kpi:
+  recall_yes: 0.85        # primary KPI, measured on test once
+  accuracy: 0.80          # estimate, not a promise
+  latency_s: 3.0          # upload to result, per image
+  uncertain_rate: 0.20    # share of images flagged unclear
+
+training:
+  lr: 1.0e-4
+  weight_decay: 1.0e-4
+  batch_size: 16
+  epochs: 12
+  patience: 3             # early stopping on val loss
+  grad_clip: 1.0
+
+paths:                    # relative paths are resolved against the project root
+  data_dir: data
+  artifacts_dir: artifacts
+  db_path: artifacts/bc.db
+
+busi:
+  kaggle_handle: aryashah2k/breast-ultrasound-images-dataset
+  expected_counts:        # raw counts, sanity check only
+    benign: 437
+    malignant: 210
+    normal: 133

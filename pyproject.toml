@@ -3,7 +3,7 @@ name = "breastcancer"
 version = "0.1.0"
 description = "Breast ultrasound classifier (Po/Jo): non-AI baseline, ResNet-101 and ViT-B/16, Streamlit app."
 readme = "README.md"
-requires-python = ">=3.11,<3.12"
+requires-python = ">=3.11"
 authors = [{ name = "Azemine Saiti" }]
 dependencies = [
     "numpy>=1.26",

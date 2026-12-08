@@ -9,7 +9,7 @@ Work in progress: tasks are executed in order from `tasks/00_PLAN.md`.
 | 01 | Scaffold | DONE | `make check` (12 passed), `uv run bc version` |
 | 02 | Data model | DONE | `make check` (39 passed), `bc db init && bc db show` |
 | 03 | Synthetic + baseline | DONE | `make check` (63 passed), `make baseline-synthetic`, `bc baseline test-log` (11/11) |
-| 04 | BUSI pipeline | TODO | |
+| 04 | BUSI pipeline | DONE | `make check` (90 passed), `make data` on real BUSI, `artifacts/reports/dataset_report.md` |
 | 05 | Training code | TODO | |
 | 06 | Evaluation | TODO | |
 | 07 | App | TODO | |
@@ -62,6 +62,38 @@ Work in progress: tasks are executed in order from `tasks/00_PLAN.md`.
   say nothing about real ultrasound images; the BUSI baseline is measured in task 04.
 - Open issues: `reference/week2_baseline/` was not provided, so the baseline was written from
   the spec; the 11 cases are the contract and all pass.
+
+### 2026-12-09 — Task 04
+- Built: `data/busi_download.py` (kagglehub; clear `DatasetUnavailableError`; `BLOCKED.md`
+  writer; skips download when `data/raw/busi` exists), `data/ingest.py` (natural file order,
+  masks skipped + first mask linked, label mapping, SHA-256 + pHash, every file logged),
+  `data/dedup.py` (exact + near duplicates; label conflicts drop all copies), `data/split.py`
+  (stratified two-stage 70/15/15, seed 42, frozen `splits.csv`, `--force`), `data/transforms.py`,
+  `data/dataset.py` (`UltrasoundDataset`, synthetic fallback, deterministic `limit`, test split
+  locked unless `allow_test=True`), `training/class_weights.py`, `data/report.py`,
+  CLI `bc data download | ingest | split | report`, `make data`.
+- Tests: fake BUSI tree built at test time in `tests/fixtures/fake_busi.py` (no network, no PNGs
+  in git): masks, label mapping, exact / near duplicates, conflicts, invalid file, stratified +
+  deterministic + frozen split, class weights, dataset tensor shape, test lock, download failure
+  → `BLOCKED.md`.
+- Commands run and real results:
+  - `make check` → ruff OK, mypy OK (29 files), pytest: 90 passed, coverage 94 %.
+  - Kaggle credentials found in `~/.kaggle/kaggle.json` (copied there from the user's
+    `Desktop/kaggle-cancer` folder, outside the repo). `make data` on the real BUSI data:
+    - 780 images found (437 benign, 210 malignant, 133 normal = expected counts), 798 mask files.
+    - 0 invalid, 0 exact duplicates, 39 near-duplicates removed (same pHash, same label),
+      6 images dropped for label conflicts (3 scans present in both `benign/` and `malignant/`:
+      benign 433 / malignant 145, benign 42 / malignant 51, benign 399 / malignant 93).
+      A visual spot check of 12 flagged pairs confirmed they are the same scans.
+    - Final: 735 images (406 benign, 205 malignant, 124 normal).
+      Split: train 514 (143 Po), val 110 (31 Po), test 111 (31 Po); share of Po ≈ 0.28 in every split.
+    - Class weights (train): w0 = 0.6927, w1 = 1.7972, pos_weight = 2.5944.
+  - `uv run bc baseline run --source busi --split val` (real BUSI val, 110 images):
+    - `baseline_rule`: recall 1.000, precision 0.287, accuracy 0.300, F1 0.446, AUC 0.443
+      (TP=31 FN=0 FP=77 TN=2): ultrasound images contain large, irregular dark regions, so the
+      synthetic-data rule calls almost everything "Po".
+    - `baseline_majority`: recall 0.000, accuracy 0.718.
+- Open issues: none. `BLOCKED.md` was not needed (download succeeded).
 
 ## Human actions needed
 - None yet.

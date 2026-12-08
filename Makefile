@@ -45,7 +45,10 @@ baseline-synthetic:
 
 ## BUSI download + ingest + split + report (needs Kaggle credentials).
 data:
-	@echo "not implemented yet (task 04)"
+	$(UV) run bc data download
+	$(UV) run bc data ingest
+	$(UV) run bc data split
+	$(UV) run bc data report
 
 ## Tiny training run for both models (CPU, synthetic data, 1 epoch).
 smoke:

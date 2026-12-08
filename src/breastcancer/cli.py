@@ -7,6 +7,7 @@ Heavy libraries (torch, torchvision, sklearn) are imported inside the commands, 
 from __future__ import annotations
 
 import sqlite3
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import typer
@@ -27,8 +28,10 @@ app = typer.Typer(
 )
 db_app = typer.Typer(help="Database commands.", no_args_is_help=True)
 baseline_app = typer.Typer(help="Non-AI baselines.", no_args_is_help=True)
+data_app = typer.Typer(help="BUSI data pipeline.", no_args_is_help=True)
 app.add_typer(db_app, name="db")
 app.add_typer(baseline_app, name="baseline")
+app.add_typer(data_app, name="data")
 
 
 @app.callback()
@@ -212,7 +215,6 @@ def baseline_run(
 def baseline_test_log() -> None:
     """Run the 11 Week-2 cases for real and write docs/TEST_LOG.md."""
     import tempfile
-    from pathlib import Path
 
     from breastcancer.baseline.week2_cases import render_test_log, run_week2_cases
     from breastcancer.config import PROJECT_ROOT
@@ -229,6 +231,141 @@ def baseline_test_log() -> None:
     console.print(f"{passed}/{len(results)} cases passed -> {out}")
     if passed != len(results):
         raise typer.Exit(code=1)
+
+
+# --------------------------------------------------------------------------- data
+
+
+def _busi_dir() -> Path:
+    return get_settings().raw_dir / "busi"
+
+
+def _ingest_summary_path() -> Path:
+    return get_settings().processed_dir / "ingest_summary.json"
+
+
+@data_app.command("download")
+def data_download(
+    force: bool = typer.Option(False, help="Download again even if the data is present."),
+) -> None:
+    """Download BUSI from Kaggle into data/raw/busi (needs Kaggle credentials)."""
+    from breastcancer.config import PROJECT_ROOT
+    from breastcancer.data.busi_download import (
+        DatasetUnavailableError,
+        download,
+        write_blocked_file,
+    )
+
+    settings = get_settings()
+    try:
+        root = download(_busi_dir(), settings.busi.kaggle_handle, force=force)
+    except DatasetUnavailableError as error:
+        blocked = PROJECT_ROOT / "BLOCKED.md"
+        write_blocked_file(blocked, str(error))
+        console.print(f"[red]{error}[/red]")
+        console.print(f"Wrote {blocked} with the steps to fix this.")
+        raise typer.Exit(code=1) from error
+    console.print(f"BUSI ready in {root}")
+
+
+@data_app.command("ingest")
+def data_ingest() -> None:
+    """Ingest data/raw/busi into the database (masks linked, duplicates removed)."""
+    from breastcancer.config import PROJECT_ROOT
+    from breastcancer.data.busi_download import find_busi_root
+    from breastcancer.data.ingest import ingest
+
+    settings = get_settings()
+    root = find_busi_root(_busi_dir())
+    if root is None:
+        console.print("[red]data/raw/busi not found: run `bc data download` first.[/red]")
+        raise typer.Exit(code=1)
+    conn = _open_db()
+    report = ingest(conn, root, PROJECT_ROOT)
+    conn.close()
+    report.save(_ingest_summary_path())
+
+    table = Table(title="BUSI ingestion (real counts)")
+    table.add_column("step")
+    table.add_column("count", justify="right")
+    table.add_row("image files found (masks excluded)", str(report.images_found))
+    table.add_row("mask files skipped", str(report.masks_skipped))
+    table.add_row("invalid files", str(len(report.invalid)))
+    table.add_row("exact duplicates removed", str(report.exact_duplicates))
+    table.add_row("near-duplicates removed", str(report.near_duplicates))
+    table.add_row("label conflicts dropped", str(report.conflicts))
+    table.add_row("new images inserted", str(report.accepted_new))
+    table.add_row("already in database", str(report.already_present))
+    console.print(table)
+    console.print(f"Raw valid images per class: {report.raw_counts}")
+    console.print(f"BUSI images in the database: {report.final_counts}")
+    for name, expected in settings.busi.expected_counts.items():
+        found = report.raw_counts.get(name, 0)
+        if found != expected:
+            console.print(
+                f"[yellow]Warning: {name}: found {found} images, expected {expected}.[/yellow]"
+            )
+
+
+@data_app.command("split")
+def data_split(
+    force: bool = typer.Option(False, "--force", help="Regenerate instead of reusing."),
+) -> None:
+    """Stratified 70/15/15 split -> data/processed/splits.csv (frozen; reused if present)."""
+    from breastcancer.config import PROJECT_ROOT
+    from breastcancer.data.split import split_busi
+
+    settings = get_settings()
+    conn = _open_db()
+    try:
+        result = split_busi(
+            conn,
+            settings.splits_csv,
+            _busi_dir(),
+            PROJECT_ROOT,
+            settings.split,
+            settings.seed,
+            force=force,
+        )
+    except ValueError as error:
+        console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=1) from error
+    finally:
+        conn.close()
+    state = "reused frozen" if result.reused else "created new"
+    console.print(f"{state} split with {len(result.rows)} images: {settings.splits_csv}")
+    for split in ("train", "val", "test"):
+        part = [r for r in result.rows if r.split == split]
+        positives = sum(r.label for r in part)
+        console.print(f"  {split}: {len(part)} images, {positives} malignant (label 1)")
+
+
+@data_app.command("report")
+def data_report() -> None:
+    """Write artifacts/reports/dataset_report.md from the real counts."""
+    import json
+
+    from breastcancer.data.files import dataset_version
+    from breastcancer.data.report import build_dataset_report
+    from breastcancer.data.split import read_splits
+    from breastcancer.db.repository import utc_now
+
+    settings = get_settings()
+    if not settings.splits_csv.exists() or not _ingest_summary_path().exists():
+        console.print("[red]Run `bc data ingest` and `bc data split` first.[/red]")
+        raise typer.Exit(code=1)
+    summary = json.loads(_ingest_summary_path().read_text(encoding="utf-8"))
+    text = build_dataset_report(
+        summary,
+        read_splits(settings.splits_csv),
+        settings.busi.expected_counts,
+        dataset_version("busi", settings.splits_csv),
+        utc_now(),
+    )
+    out = settings.reports_dir / "dataset_report.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8", newline="\n")
+    console.print(f"Wrote {out}")
 
 
 def _not_implemented(task: str) -> None:

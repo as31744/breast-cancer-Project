@@ -33,7 +33,7 @@ jo diagnozë.
 Ky notebook është i hollë: e gjithë logjika është në paketën `breastcancer`, këtu vetëm
 thirren komandat `bc`. Hapat:
 
-1. kontrollon GPU-në, merr kodin (git clone ose zip) dhe e instalon;
+1. kontrollon GPU-në, merr kodin (zip-i `breastcancer_colab.zip` ose git clone) dhe e instalon;
 2. lexon kredencialet e Kaggle (pa i shkruar në notebook);
 3. shkarkon BUSI, heq dublikatat, e ndan 70 / 15 / 15 (seed 42) dhe shkruan raportin;
 4. ekzekuton bazën pa IA në val;
@@ -57,33 +57,76 @@ komentuar dhe ekzekutohet vetëm një herë, në javën 5.""",
         "md",
         """## 2. Kodi i projektit
 
-Vendosni `REPO_URL` (p.sh. `https://github.com/<përdoruesi>/breast-cancer-ai.git`).
-Nëse e lini bosh, qeliza ju kërkon të ngarkoni një **zip të projektit**
-(pa `data/`, `artifacts/` dhe `.venv/`).""",
+Dy mënyra:
+
+- **Zip, pa GitHub (e paracaktuar):** në laptop, në dosjen e projektit, ekzekutoni
+  `uv run python scripts/make_colab_zip.py`. Krijohet `breastcancer_colab.zip`, pa `.venv/`,
+  `.git/`, `data/`, `artifacts/`, `*.db` dhe pa sekrete (`kaggle.json`, `.env`).
+  Lëreni `REPO_URL` bosh: qeliza shfaq butonin **Choose Files** për ta ngarkuar.
+  Nëse butoni nuk punon, ndalojeni qelizën, tërhiqeni zip-in te paneli **Files**
+  (ikona e dosjes majtas, dosja `/content`) dhe ekzekutojeni qelizën përsëri.
+- **GitHub:** vendosni `REPO_URL` (p.sh. `https://github.com/<përdoruesi>/breast-cancer-ai.git`).
+
+Kodi vendoset te `/content/breast-cancer-ai`. Nëse qeliza ekzekutohet përsëri, kodi nuk
+ngarkohet sërish. Për një version të ri të kodit vendosni `UPDATE_CODE = True`:
+`data/` dhe `artifacts/` mbeten.""",
     ),
     (
         "code",
-        """import os
+        """import io
+import os
+import shutil
 import subprocess
 import zipfile
 from pathlib import Path
 
-REPO_URL = ""  # e.g. "https://github.com/<user>/breast-cancer-ai.git"; empty -> upload a zip
+REPO_URL = ""  # e.g. "https://github.com/<user>/breast-cancer-ai.git"; empty -> project zip
+ZIP_PATH = Path("/content/breastcancer_colab.zip")  # used when dropped in the Files panel
+UPDATE_CODE = False  # True -> load the code again; data/ and artifacts/ are kept
 PROJECT_DIR = Path("/content/breast-cancer-ai")
 
-if REPO_URL:
-    if not PROJECT_DIR.exists():
+
+def unpack_project(archive_bytes: bytes, target: Path) -> None:
+    \"\"\"Unpack the project zip into ``target``.
+
+    The zip may or may not have a top folder, so the folder with the shallowest
+    pyproject.toml is used. Copying over an existing ``target`` replaces the code but keeps
+    data/ and artifacts/, because the zip does not contain them.
+    \"\"\"
+    staging = target.parent / "_zip_staging"
+    shutil.rmtree(staging, ignore_errors=True)
+    with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
+        for entry in archive.infolist():
+            # Zips made by Windows tools may use backslashes; Linux needs forward slashes.
+            entry.filename = entry.filename.replace("\\\\", "/")
+            archive.extract(entry, staging)
+    found = sorted(staging.rglob("pyproject.toml"), key=lambda path: len(path.parts))
+    if not found:
+        raise FileNotFoundError("Zip-i nuk ka pyproject.toml: a është zip-i i projektit?")
+    shutil.copytree(found[0].parent, target, dirs_exist_ok=True)
+    shutil.rmtree(staging)
+
+
+os.chdir("/content")  # a re-run must not start inside the project folder
+if (PROJECT_DIR / "pyproject.toml").exists() and not UPDATE_CODE:
+    print("Kodi është ngarkuar tashmë. Për kod të ri: UPDATE_CODE = True.")
+elif REPO_URL:
+    if PROJECT_DIR.exists():
+        subprocess.run(["git", "-C", str(PROJECT_DIR), "pull"], check=True)
+    else:
         subprocess.run(["git", "clone", "--depth", "1", REPO_URL, str(PROJECT_DIR)], check=True)
+elif ZIP_PATH.exists():
+    unpack_project(ZIP_PATH.read_bytes(), PROJECT_DIR)
+    ZIP_PATH.unlink()  # so a later UPDATE_CODE run never picks up this old zip
 else:
     from google.colab import files
 
-    uploaded = files.upload()  # choose the project zip
-    zip_name = next(iter(uploaded))
-    with zipfile.ZipFile(zip_name) as archive:
-        archive.extractall("/content/upload")
-    # The zip may or may not have a top folder: take the shallowest pyproject.toml.
-    pyproject = min(Path("/content/upload").rglob("pyproject.toml"), key=lambda p: len(p.parts))
-    PROJECT_DIR = pyproject.parent
+    uploaded = files.upload()  # choose breastcancer_colab.zip
+    if not uploaded:
+        raise RuntimeError("Nuk u ngarkua asnjë skedar. Ekzekutojeni qelizën përsëri.")
+    zip_name, zip_bytes = next(iter(uploaded.items()))
+    unpack_project(zip_bytes, PROJECT_DIR)
+    Path(zip_name).unlink(missing_ok=True)  # Colab also saves a copy in /content
 
 os.chdir(PROJECT_DIR)
 print("Dosja e projektit:", Path.cwd())
@@ -261,7 +304,8 @@ e fundit të qelizës.
         """## 10. Ruajtja e rezultateve
 
 Zip-i përmban `artifacts/`: checkpoint-et (`.pt` + `.json`), raportet dhe `bc.db`.
-Në laptop: shpaketojeni në dosjen e projektit (zëvendëson `artifacts/`) dhe nisni `make app`.
+Në laptop: shpaketojeni në dosjen e projektit (zëvendëson `artifacts/`) dhe nisni aplikacionin
+me `uv run streamlit run app/streamlit_app.py` (ose `make app`).
 Me `COPY_TO_DRIVE = True` zip-i kopjohet edhe në Google Drive.""",
     ),
     (

@@ -25,6 +25,8 @@ Thumbs.db
 *.pt
 *.pth
 *.db
+# Colab hand-off zips (breastcancer_colab.zip, artifacts.zip)
+*.zip
 
 # --- Secrets ---
 .env

@@ -40,6 +40,11 @@ def _code_cells() -> list[str]:
     return [cell.source for cell in notebook.cells if cell.cell_type == "code"]
 
 
+def _shell_lines(cell_source: str) -> str:
+    """Only the ``!...`` shell lines of a notebook cell (Python lines are not shell syntax)."""
+    return "\n".join(line for line in cell_source.splitlines() if line.lstrip().startswith("!"))
+
+
 def _bash_blocks(markdown: str) -> list[str]:
     return re.findall(r"```bash\n(.*?)```", markdown, flags=re.DOTALL)
 
@@ -145,7 +150,7 @@ def test_notebook_contains_no_kaggle_secret() -> None:
 
 
 def test_notebook_bc_commands_exist() -> None:
-    calls = [call for cell in _code_cells() for call in _bc_calls(cell)]
+    calls = [call for cell in _code_cells() for call in _bc_calls(_shell_lines(cell))]
     assert len(calls) >= 9
     for call in calls:
         _assert_bc_call_exists(call)

@@ -202,8 +202,16 @@ Trajnimi i plotë bëhet në Colab me GPU, jo në laptop. Notebook-u
 komandat `bc`.
 
 1. Hapni notebook-un në Colab dhe zgjidhni *Runtime → Change runtime type → T4 GPU*.
-2. Te qeliza e dytë vendosni `REPO_URL` (repo-ja në GitHub). Ose lëreni bosh dhe ngarkoni
-   zip-in e projektit.
+2. Kodi: lëreni `REPO_URL` bosh dhe ngarkoni zip-in e projektit kur qeliza e dytë e kërkon
+   (ose vendosni `REPO_URL`, nëse projekti është në GitHub). Zip-i krijohet në laptop:
+
+   ```bash
+   uv run python scripts/make_colab_zip.py   # -> breastcancer_colab.zip
+   ```
+
+   Ai nuk përmban `.venv/`, `.git/`, `data/`, `artifacts/`, `*.db`, `*.pt` dhe sekrete
+   (`kaggle.json`, `.env`). Mos e krijoni me *Compress-Archive* ose *Send to → Compressed
+   folder*: ato e fusin edhe `.venv/` (shumë i madh).
 3. Në *Secrets* të Colab shtoni `KAGGLE_USERNAME` dhe `KAGGLE_KEY`. Përndryshe notebook-u
    i kërkon gjatë ekzekutimit, pa i shfaqur.
 4. *Runtime → Run all*. Notebook-u shkarkon BUSI, ekzekuton bazën pa IA, trajnon
@@ -301,7 +309,7 @@ shkruhen "nuk është matur ende". Deklarata e plotë, që e plotëson studentja
 ├─ src/breastcancer/             paketa: config, cli, db, data, baseline, models,
 │                                training, evaluation, inference
 ├─ notebooks/train_colab.ipynb   trajnimi i plotë në Colab
-├─ scripts/                      collect_evidence.sh, build_colab_notebook.py
+├─ scripts/                      collect_evidence.sh, build_colab_notebook.py, make_colab_zip.py
 ├─ tests/                        testet (pytest)
 ├─ docs/                         ARCHITECTURE, DATA_DICTIONARY, PROGRESS, TEST_LOG, AI_USAGE
 ├─ tasks/                        specifikimet e task-eve

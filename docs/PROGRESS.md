@@ -1,8 +1,9 @@
 # Progress
 
 ## Summary
-All eight tasks are implemented, tested and committed (`make check`: ruff OK, mypy OK on
-42 files, **153 tests passed**, coverage 93 %).
+All eight tasks are implemented, tested and committed (ruff OK, mypy OK on 42 files,
+**164 tests passed**, coverage 93 %; last run 2026-12-15 with the `uv run …` commands that
+`make check` wraps).
 
 - **Measured so far:** BUSI data pipeline on the real dataset (780 → 735 images after
   de-duplication; split 514 / 110 / 111) and both non-AI baselines on BUSI val
@@ -24,7 +25,7 @@ All eight tasks are implemented, tested and committed (`make check`: ruff OK, my
 | 05 | Training code | DONE (smoke-tested only) | `make check` (100 passed), `make smoke`, `bc db show` |
 | 06 | Evaluation | DONE | `make check` (125 passed), `bc compare --split val`, `bc evaluate`, `bc gradcam` |
 | 07 | App | DONE | `make check` (139 passed), `AppTest`, headless start (HTTP 200) |
-| 08 | Colab + docs | DONE (notebook validated, not executed) | `make check` (153 passed), `nbformat.validate`, `bash scripts/collect_evidence.sh`, `git ls-files` check |
+| 08 | Colab + docs | DONE (notebook validated, not executed) | `make check` (153 passed), `nbformat.validate`, `bash scripts/collect_evidence.sh`, `git ls-files` check; zip hand-off 2026-12-15: `uv run pytest` (164 passed), `scripts/make_colab_zip.py` |
 
 ## Log
 ### 2026-12-08 — Task 01
@@ -232,11 +233,47 @@ All eight tasks are implemented, tested and committed (`make check`: ruff OK, my
     this machine); GitHub renders them when the repo is pushed.
   - Threshold rule (task 06) still to be confirmed by the student.
 
+### 2026-12-15 — Colab zip hand-off (follow-up to task 08)
+- Built: `scripts/make_colab_zip.py` writes `breastcancer_colab.zip` (git-ignored, like every
+  `*.zip`). It skips `.venv/`, `.git/`, root `data/` and `artifacts/` (but keeps the source
+  package `src/breastcancer/data/`), caches, `*.db`, `*.pt`, `*.pth`, older zips and secrets
+  (`kaggle.json`, `.env*`, `secrets.toml`, key files), and re-checks the finished zip. Entry
+  names always use `/`, so the zip unpacks correctly on Linux.
+- Notebook step 2 (zip path) fixed. Before, it supported a zip upload, but:
+  - unpacking a second zip on top of the first left two projects in `/content/upload`, and the
+    cell could pick the old one;
+  - a zip whose entries use `\` (some Windows tools write these) unpacked into wrongly named
+    files;
+  - re-running the cell always asked for the upload again;
+  - there was no fallback when the **Choose Files** button does not work.
+  Now the project always lives in `/content/breast-cancer-ai`. The cell unpacks the zip into
+  a clean staging folder and turns `\` into `/`. A re-run skips the upload, and
+  `UPDATE_CODE = True` loads new code while keeping `data/` and `artifacts/`. A zip dropped in
+  the Colab *Files* panel (`/content/breastcancer_colab.zip`) is used without the button.
+  The last step now gives `uv run streamlit run app/streamlit_app.py` next to `make app`.
+- Tests: `tests/test_colab_zip.py` (11 tests): zip contents on a fake tree and on the real
+  project, forward slashes, forbidden-entry check, and the notebook's own `unpack_project`
+  function (taken from the cell with `ast`) on the script's zip, a zip without a top folder,
+  a zip with `\` names, an update that keeps `data/` + `artifacts/`, and a zip without
+  `pyproject.toml`. The notebook `bc`-command test now reads only `!` shell lines, because
+  the new cell has a Python docstring that is not shell syntax.
+- Commands run and real results (Windows, `uv run` instead of `make`):
+  - `uv run ruff check .` → all checks passed; `uv run ruff format --check .` → 85 files
+    already formatted; `uv run mypy` → no issues in 42 source files;
+    `uv run pytest` → 164 passed, coverage 93 %.
+  - `uv run python scripts/build_colab_notebook.py` → notebook rebuilt; it compiles and
+    `nbformat.validate` passes.
+  - Local Colab simulation: the zip from the script was unpacked with the notebook's
+    `unpack_project`, and `uv build --wheel` in the unpacked folder succeeded (the wheel holds
+    `breastcancer/cli.py`, `breastcancer/data/*.py` and the `bc` entry point).
+- Open issues: the upload cell has still not been run in real Colab (no Colab access here).
+
 ## Human actions needed
-1. **Push to GitHub (if wanted).** There is no git remote yet. Create an empty repository and
-   run `git remote add origin <URL>` and `git push -u origin main`. Then put that URL in
-   `REPO_URL` in the second code cell of the notebook (or upload the project as a zip
-   without `data/`, `artifacts/` and `.venv/`).
+1. **Get the code into Colab.** Easiest, without GitHub: run
+   `uv run python scripts/make_colab_zip.py` in the project folder and upload
+   `breastcancer_colab.zip` when the notebook's second code cell asks for it (`REPO_URL`
+   empty). With GitHub: create an empty repository, run `git remote add origin <URL>` and
+   `git push -u origin main`, and put that URL in `REPO_URL`.
 2. **Open `notebooks/train_colab.ipynb` in Colab and run all** (Runtime → T4 GPU; add
    `KAGGLE_USERNAME` and `KAGGLE_KEY` in Colab Secrets). Leave the final test cell commented
    out until week 5.

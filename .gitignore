@@ -22,6 +22,8 @@ Thumbs.db
 # Anchored with "/" so that src/breastcancer/data/ (source code) is NOT ignored.
 /data/
 /artifacts/
+# BUSI images copied out to try the app (still dataset images)
+/demo_images/
 *.pt
 *.pth
 *.db

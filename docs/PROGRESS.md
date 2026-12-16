@@ -340,6 +340,23 @@ All eight tasks are implemented, tested and committed (ruff OK, mypy OK on 42 fi
     positives one image changes recall by 3.2 points.
   - Threshold rule (task 06) still to be confirmed.
 
+### 2026-12-16 — Demo images for trying the app
+- `uv run bc data download` → "BUSI already present … skipping download" (downloaded in
+  task 04; 437 benign, 210 malignant, 133 normal images on disk).
+- Copied the first 2 malignant and the first 2 benign **val** images (file order of
+  `data/processed/splits.csv`, no `_mask` files) to `demo_images/`, so the app can be tried
+  on images the models did not train on. Stored Colab val predictions for them:
+
+  | File | True class | ViT-B/16 | ResNet-101 |
+  |---|---|---|---|
+  | `malignant (106).png` | malignant (Po) | p = 0.989 → Po | p = 0.288 → I paqartë |
+  | `malignant (109).png` | malignant (Po) | p = 0.985 → Po | p = 0.290 → I paqartë |
+  | `benign (10).png` | benign (Jo) | p = 0.013 → Jo | p = 0.172 → I paqartë |
+  | `benign (102).png` | benign (Jo) | p = 0.039 → Jo | p = 0.010 → Jo |
+
+- `demo_images/` is git-ignored and excluded from the Colab zip (`scripts/make_colab_zip.py`,
+  tests updated): it holds dataset images.
+
 ## Human actions needed
 Done: code to Colab (zip), notebook run in Colab, `artifacts/` copied back, app checked with
 the trained checkpoints, KPI table filled in from val.

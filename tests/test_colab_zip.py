@@ -58,6 +58,7 @@ def fake_project(tmp_path: Path) -> Path:
     ]
     skip = [
         "data/raw/busi/benign (1).png",
+        "demo_images/malignant (1).png",
         "artifacts/bc.db",
         "artifacts/checkpoints/run.pt",
         ".venv/Lib/site-packages/torch/__init__.py",
@@ -111,6 +112,7 @@ def test_forbidden_entries_are_detected() -> None:
     top = zip_script.TOP_FOLDER
     bad = [
         f"{top}/data/raw/x.png",
+        f"{top}/demo_images/x.png",
         f"{top}/artifacts/bc.db",
         f"{top}/.venv/x.py",
         f"{top}/.git/HEAD",
@@ -141,7 +143,8 @@ def test_zip_of_the_real_project_is_complete_and_clean(tmp_path: Path) -> None:
     ):
         assert needed in relative, needed
     assert zip_script.forbidden_entries(names) == []
-    assert not any(name.startswith((".venv/", ".git/", "data/", "artifacts/")) for name in relative)
+    excluded = (".venv/", ".git/", "data/", "artifacts/", "demo_images/")
+    assert not any(name.startswith(excluded) for name in relative)
 
 
 # --------------------------------------------------------------------------- notebook unpacking

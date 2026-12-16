@@ -4,7 +4,8 @@ The zip holds what Colab needs to ``pip install -e .`` and run the notebook: cod
 schema, docs, tests and the notebook itself. It never holds:
 
 - ``.venv/``, ``.git/`` and tool caches (Colab installs its own packages);
-- ``data/`` and ``artifacts/`` at the project root (the notebook downloads BUSI itself);
+- ``data/``, ``artifacts/`` and ``demo_images/`` at the project root (the notebook downloads
+  BUSI itself);
 - databases and checkpoints (``*.db``, ``*.pt``, ``*.pth``);
 - secrets (``kaggle.json``, ``.env``, ``.streamlit/secrets.toml``, key files).
 
@@ -30,8 +31,8 @@ DEFAULT_OUT = ROOT / "breastcancer_colab.zip"
 TOP_FOLDER = "breastcancer_colab"  # every entry sits below this folder inside the zip
 
 # Skipped only directly below the project root: src/breastcancer/data/ is source code and
-# must stay in the zip.
-EXCLUDED_ROOT_DIRS = {"data", "artifacts"}
+# must stay in the zip. demo_images/ holds BUSI images copied out to try the app.
+EXCLUDED_ROOT_DIRS = {"data", "artifacts", "demo_images"}
 
 # Skipped wherever they appear.
 EXCLUDED_DIRS = {

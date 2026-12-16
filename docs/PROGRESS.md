@@ -353,6 +353,10 @@ All eight tasks are implemented, tested and committed (ruff OK, mypy OK on 42 fi
   | `malignant (109).png` | malignant (Po) | p = 0.985 → Po | p = 0.290 → I paqartë |
   | `benign (10).png` | benign (Jo) | p = 0.013 → Jo | p = 0.172 → I paqartë |
   | `benign (102).png` | benign (Jo) | p = 0.039 → Jo | p = 0.010 → Jo |
+  | `normal (109).png` | normal (Jo) | p = 0.009 → Jo | p = 0.045 → Jo |
+  | `normal (110).png` | normal (Jo) | p = 0.015 → Jo | p = 0.095 → Jo |
+
+  The two normal images were added later the same day (first 2 normal val images, same rule).
 
 - `demo_images/` is git-ignored and excluded from the Colab zip (`scripts/make_colab_zip.py`,
   tests updated): it holds dataset images.

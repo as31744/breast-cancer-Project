@@ -37,7 +37,7 @@ thirren komandat `bc`. Hapat:
 2. lexon kredencialet e Kaggle (pa i shkruar në notebook);
 3. shkarkon BUSI, heq dublikatat, e ndan 70 / 15 / 15 (seed 42) dhe shkruan raportin;
 4. ekzekuton bazën pa IA në val;
-5. trajnon ResNet-101 (modeli kryesor) dhe ViT-B/16 (krahasim), 12 epoka secili;
+5. trajnon ResNet-101 (modeli kryesor) dhe ViT-B/16 (krahasim), deri në 25 epoka secili;
 6. krahason metodat në val dhe krijon Grad-CAM për ResNet-101;
 7. paketon `artifacts/` (checkpoint-et, raportet, `bc.db`) për shkarkim.
 
@@ -206,18 +206,25 @@ Dy metoda pa IA: *majority* (gjithmonë klasa më e shpeshtë) dhe *rregulli i f
         "md",
         """## 6. Trajnimi i modeleve
 
-Të dyja modelet nisin nga peshat ImageNet, trajnohen 12 epoka me early stopping
-(patience 3) dhe pesha klasash. Pragjet `T_LOW` / `T_HIGH` rregullohen **vetëm në val**.
-Checkpoint-et ruhen në `artifacts/checkpoints/`.""",
+Të dyja modelet nisin nga peshat ImageNet dhe trajnohen me pesha klasash.
+
+**Receta e trajnimit 2:** deri në 25 epoka, learning rate `3e-5` dhe early stopping me
+patience 5. Në trajnimin 1 (12 epoka, `1e-4`, patience 3), val loss i ResNet-101 ishte më i
+ulëti në epokën 3 dhe pastaj u rrit (mbipërshtatje), prandaj tani modeli mëson më ngadalë
+dhe ka më shumë kohë. Mbahet epoka me val loss më të ulët.
+
+Pragjet `T_LOW` / `T_HIGH` rregullohen **vetëm në val**. Checkpoint-et ruhen në
+`artifacts/checkpoints/`.""",
     ),
     (
         "code",
-        """!bc train --model resnet101 --epochs 12
+        """# Recipe 2. Run 1 (2026-12-15) used --epochs 12 --lr 1e-4 --patience 3.
+!bc train --model resnet101 --epochs 25 --lr 3e-5 --patience 5
 """,
     ),
     (
         "code",
-        """!bc train --model vit_b16 --epochs 12
+        """!bc train --model vit_b16 --epochs 25 --lr 3e-5 --patience 5
 """,
     ),
     (

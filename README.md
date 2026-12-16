@@ -185,7 +185,7 @@ uv run bc baseline synthetic          # 36 imazhe sintetike + dy bazat pa IA
 uv run bc baseline run --source busi --split val
 uv run bc baseline test-log           # 11 rastet e javës 2 -> docs/TEST_LOG.md
 
-uv run bc train --model resnet101 --epochs 12        # trajnim i plotë: në Colab me GPU
+uv run bc train --model resnet101 --epochs 25 --lr 3e-5 --patience 5   # i plotë: në Colab me GPU
 uv run bc train --model vit_b16 --epochs 1 --limit 32 --source synthetic --no-pretrained
 uv run bc compare --split val
 uv run bc evaluate --split val        # matrica e konfuzionit + ROC (modeli me AUC më të lartë)
@@ -215,7 +215,9 @@ komandat `bc`.
 3. Në *Secrets* të Colab shtoni `KAGGLE_USERNAME` dhe `KAGGLE_KEY`. Përndryshe notebook-u
    i kërkon gjatë ekzekutimit, pa i shfaqur.
 4. *Runtime → Run all*. Notebook-u shkarkon BUSI, ekzekuton bazën pa IA, trajnon
-   ResNet-101 dhe ViT-B/16 (12 epoka secili), krahason në val dhe krijon Grad-CAM.
+   ResNet-101 dhe ViT-B/16 (receta 2: deri në 25 epoka, learning rate `3e-5`, patience 5),
+   krahason në val dhe krijon Grad-CAM. Trajnimi 1 (2026-12-15) përdori 12 epoka, `1e-4`
+   dhe patience 3.
 5. Në fund shkarkohet `artifacts.zip` (checkpoint-et, raportet, `bc.db`). Shpaketojeni në
    dosjen e projektit, që `artifacts/` të zëvendësohet.
 6. Qeliza e testit final është e komentuar. Ekzekutohet **vetëm një herë**, në javën 5.

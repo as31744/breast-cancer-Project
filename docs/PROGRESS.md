@@ -361,9 +361,35 @@ All eight tasks are implemented, tested and committed (ruff OK, mypy OK on 42 fi
 - `demo_images/` is git-ignored and excluded from the Colab zip (`scripts/make_colab_zip.py`,
   tests updated): it holds dataset images.
 
+### 2026-12-16 — Training recipe 2 prepared for Colab
+- Asked by the student: train again, longer (still Po / Jo; 3-class stays out of scope).
+  Every BUSI image except the 111 test images is already used (train 514 = 288 benign +
+  83 normal + 143 malignant), so "more" means a longer, gentler training, not more data.
+- Why: in run 1 the ResNet-101 val loss was lowest at epoch 3 and then rose (train loss
+  0.49 → 0.18) while early stopping (patience 3) ended the run at epoch 6; val recall 0.742.
+- Built: `bc train --patience N` (and `patience=` in `training.loop.train`; default stays
+  `training.patience` = 3; the value used is stored in `params_json.patience`). Notebook
+  step 6 now trains both models with **recipe 2: `--epochs 25 --lr 3e-5 --patience 5`**
+  (run 1: 12 epochs, `1e-4`, patience 3). README updated.
+- Checks: `uv run ruff check .` → all checks passed; `uv run ruff format --check .` → 85 files
+  already formatted; `uv run mypy` → no issues in 42 source files; `uv run pytest` →
+  164 passed (the end-to-end training test now passes `patience=5` and checks it is stored).
+- Smoke run of the CLI (synthetic, 32 images, 1 epoch, CPU, random weights, written to a
+  scratch folder so the real `artifacts/` stays untouched):
+  `bc train --model resnet101 --epochs 1 --limit 32 --source synthetic --no-pretrained
+  --patience 2` → run recorded with `patience = 2`, `smoke = true`. Real `bc.db` SHA-256
+  unchanged.
+- New `breastcancer_colab.zip` built with `scripts/make_colab_zip.py`.
+- Not yet measured: recipe-2 results (needs the Colab run). When its `artifacts.zip` comes
+  back, its runs should be added next to run 1 in `bc.db` (not replace it), so both recipes
+  can be compared on the same val split. Picking among more val runs makes the val numbers a
+  little more optimistic; the test split stays the judge.
+
 ## Human actions needed
 Done: code to Colab (zip), notebook run in Colab, `artifacts/` copied back, app checked with
 the trained checkpoints, KPI table filled in from val.
+0. **Run training recipe 2 in Colab:** upload the new `breastcancer_colab.zip`, *Run all*, and
+   put the downloaded `artifacts.zip` in the project folder (it may replace the old one).
 1. **Decide the final model** (ViT-B/16 best on val; ResNet-101 primary in the plan) and
    confirm the threshold rule (task 06).
 2. Complete the *(to complete)* rows in `docs/AI_USAGE.md`.

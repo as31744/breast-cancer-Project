@@ -174,13 +174,18 @@ def train(
     device_name: str | None = None,
     cosine: bool = True,
     num_workers: int = 0,
+    patience: int | None = None,
 ) -> TrainResult:
     """Train one model, keep the best epoch (lowest val loss), tune the triage thresholds on
     val, save a checkpoint and record the run plus its val predictions in the database.
 
     A run with ``limit`` set is a **smoke run** (``params_json.smoke = true``).
+    ``patience`` (epochs without val-loss improvement before stopping) defaults to
+    ``training.patience`` from the config.
     """
     settings = settings or get_settings()
+    if patience is None:
+        patience = settings.training.patience
     run_id = run_id or new_run_id(model_name)
     smoke = limit is not None
     seed_everything(settings.seed)
@@ -210,7 +215,7 @@ def train(
         torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs) if cosine else None
     )
     scaler = torch.amp.GradScaler("cuda") if device.type == "cuda" else None
-    stopper = EarlyStopping(patience=settings.training.patience)
+    stopper = EarlyStopping(patience=patience)
     best_state: dict[str, torch.Tensor] | None = None
     history: list[EpochLog] = []
 
@@ -258,7 +263,7 @@ def train(
         "lr": lr,
         "batch_size": batch_size,
         "weight_decay": settings.training.weight_decay,
-        "patience": settings.training.patience,
+        "patience": patience,
         "cosine": cosine,
         "limit": limit,
         "smoke": smoke,

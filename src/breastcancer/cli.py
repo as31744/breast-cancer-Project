@@ -383,6 +383,9 @@ def train(
     device: str = typer.Option("auto", help="auto, cpu, cuda or mps"),
     cosine: bool = typer.Option(True, "--cosine/--no-cosine", help="Cosine LR schedule."),
     num_workers: int = typer.Option(0, help="DataLoader worker processes."),
+    patience: int | None = typer.Option(
+        None, min=1, help="Early stopping: epochs without val-loss improvement. Default: 3."
+    ),
 ) -> None:
     """Train ResNet-101 or ViT-B/16. Full training belongs in Colab; locally use --limit."""
     from breastcancer.models.factory import MODEL_NAMES
@@ -407,6 +410,7 @@ def train(
             device_name=device,
             cosine=cosine,
             num_workers=num_workers,
+            patience=patience,
         )
     except FileNotFoundError as error:
         console.print(f"[red]{error}[/red]")

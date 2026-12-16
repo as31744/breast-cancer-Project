@@ -129,6 +129,7 @@ def test_tiny_training_run_end_to_end(
         source="synthetic",
         pretrained=False,
         device_name="cpu",
+        patience=5,
     )
     assert result.smoke
     assert Path(result.checkpoint_path).exists()
@@ -140,6 +141,7 @@ def test_tiny_training_run_end_to_end(
     assert run.method == "resnet101"
     assert run.split == "val"
     assert run.params["smoke"] is True
+    assert run.params["patience"] == 5  # the explicit value wins over the config default
     assert run.params["t_low"] == result.thresholds.t_low
     # Stored relative to the project root when possible; it must point at the same file.
     assert run.checkpoint_path is not None

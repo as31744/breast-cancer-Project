@@ -2,18 +2,22 @@
 
 ## Summary
 All eight tasks are implemented, tested and committed (ruff OK, mypy OK on 42 files,
-**164 tests passed**, coverage 93 %; last run 2026-12-15 with the `uv run …` commands that
+**164 tests passed**, coverage 93 %; last run 2026-12-16 with the `uv run …` commands that
 `make check` wraps).
 
 - **Measured so far:** BUSI data pipeline on the real dataset (780 → 735 images after
-  de-duplication; split 514 / 110 / 111) and both non-AI baselines on BUSI val
-  (shape rule: recall 1.000, accuracy 0.300; majority: recall 0.000, accuracy 0.718).
-- **Not yet measured:** every ResNet-101 / ViT-B/16 metric on BUSI, and all test-set KPIs
-  (recall ≥ 0.85, accuracy ~0.80, uncertain rate ≤ 20 %). The models have only had smoke runs
-  (random weights, 1 epoch, ≤ 32 synthetic images), as `CLAUDE.md` requires. Full training is
-  the next human step, in Colab (`notebooks/train_colab.ipynb`).
-- **The test split is untouched.** No `bc evaluate --split test --final` has been run.
-- **To confirm:** the threshold-tuning deviation in task 06 (largest vs. smallest `T_HIGH`).
+  de-duplication; split 514 / 110 / 111), both non-AI baselines on BUSI val, and both models
+  after the full Colab training (2026-12-15, T4 GPU, real BUSI, ImageNet weights), on val:
+  - ViT-B/16: recall 0.935, accuracy 0.936, AUC 0.973, uncertain 13.6 %;
+  - ResNet-101: recall 0.742, accuracy 0.882, AUC 0.953, uncertain 20.0 %;
+  - upload → result latency on the laptop CPU: ViT-B/16 median 232 ms, ResNet-101 median 157 ms.
+  Val was also used to pick the epoch and the thresholds, so these values are optimistic.
+- **Not yet measured:** all test-set KPIs (recall ≥ 0.85, accuracy ~0.80, uncertain
+  rate ≤ 20 %): week 5, once.
+- **The test split is untouched.** No `bc evaluate --split test --final` has been run, here or
+  in Colab (the Colab `bc.db` has only `split = 'val'` runs and val predictions).
+- **To confirm:** the threshold-tuning deviation in task 06 (largest vs. smallest `T_HIGH`),
+  and which model to present as final (see the 2026-12-16 log).
 
 ## Tasks
 | # | Task | Status | Verified by |
@@ -22,7 +26,7 @@ All eight tasks are implemented, tested and committed (ruff OK, mypy OK on 42 fi
 | 02 | Data model | DONE | `make check` (39 passed), `bc db init && bc db show` |
 | 03 | Synthetic + baseline | DONE | `make check` (63 passed), `make baseline-synthetic`, `bc baseline test-log` (11/11) |
 | 04 | BUSI pipeline | DONE | `make check` (90 passed), `make data` on real BUSI, `artifacts/reports/dataset_report.md` |
-| 05 | Training code | DONE (smoke-tested only) | `make check` (100 passed), `make smoke`, `bc db show` |
+| 05 | Training code | DONE (full training run in Colab 2026-12-15) | `make check` (100 passed), `make smoke`, `bc db show`; Colab results in the 2026-12-16 log |
 | 06 | Evaluation | DONE | `make check` (125 passed), `bc compare --split val`, `bc evaluate`, `bc gradcam` |
 | 07 | App | DONE | `make check` (139 passed), `AppTest`, headless start (HTTP 200) |
 | 08 | Colab + docs | DONE (notebook validated, not executed) | `make check` (153 passed), `nbformat.validate`, `bash scripts/collect_evidence.sh`, `git ls-files` check; zip hand-off 2026-12-15: `uv run pytest` (164 passed), `scripts/make_colab_zip.py` |
@@ -267,22 +271,82 @@ All eight tasks are implemented, tested and committed (ruff OK, mypy OK on 42 fi
     `unpack_project`, and `uv build --wheel` in the unpacked folder succeeded (the wheel holds
     `breastcancer/cli.py`, `breastcancer/data/*.py` and the `bc` entry point).
 - Open issues: the upload cell has still not been run in real Colab (no Colab access here).
+  *(Resolved 2026-12-16: the student ran the notebook in Colab, see below.)*
+
+### 2026-12-16 — Colab training results brought back
+- The student ran `notebooks/train_colab.ipynb` in Colab and put the downloaded
+  `artifacts.zip` (16 entries, all under `artifacts/`) in the project root.
+- Unpacked: the old local `artifacts/` (smoke checkpoints, local `bc.db`, reports, evidence)
+  was moved to `artifacts/_local_before_colab_2026-12-16/` (git-ignored; the app reads only
+  `artifacts/checkpoints/*.pt`). Then only the `artifacts/…` entries were extracted, with
+  their Colab file times: `artifacts/bc.db`, two checkpoints + JSON sidecars, eight reports.
+  No source file was touched (`git status` clean afterwards).
+- **The training used real BUSI data, not the synthetic fallback.** From the Colab `bc.db`:
+  both runs have `source = busi`, `smoke = false`, `limit = null`, `pretrained = true`,
+  `device = cuda`. The `images` table holds only BUSI images: 735 after de-duplication
+  (780 found, 39 near-duplicates and 6 conflicts removed); train 514 (143 Po), val 110
+  (31 Po), test 111 (31 Po). Each model trained on the 514 train images and was evaluated on
+  the 110 val images. Dataset version `busi-658b0cdb93bf`, the same as this laptop's
+  `data/processed/splits.csv`, so the split is identical.
+- Training (12 epochs max, early stopping, patience 3): ResNet-101 stopped after 6 epochs
+  (best epoch 3); ViT-B/16 ran all 12 epochs (best epoch 9).
+- `uv run bc compare --split val` (real output, 110 val images, 31 Po):
+
+  | method | recall | precision | accuracy | f1 | auc | uncertain_rate | ms/image (Colab GPU) | params |
+  |---|---|---|---|---|---|---|---|---|
+  | baseline_majority | 0.000 | – | 0.718 | 0.000 | 0.500 | 0.000 | 0.0 | 0 |
+  | baseline_rule | 1.000 | 0.287 | 0.300 | 0.446 | 0.443 | 0.000 | 38.6 | 0 |
+  | resnet101 | 0.742 | 0.821 | 0.882 | 0.780 | 0.953 | 0.200 | 21.8 | 42.5M |
+  | vit_b16 | 0.935 | 0.853 | 0.936 | 0.892 | 0.973 | 0.136 | 26.6 | 85.8M |
+
+  Recall, precision, accuracy and F1 use the cutoff p ≥ 0.5.
+- Triage on val with the thresholds tuned on val (from the stored predictions):
+  - ViT-B/16 (`T_LOW` 0.58, `T_HIGH` 0.98): cancers → 18 Po, 10 I paqartë, 3 Jo;
+    non-cancers → 0 Po, 5 I paqartë, 74 Jo; uncertain 15/110 = 13.6 %.
+  - ResNet-101 (`T_LOW` 0.17, `T_HIGH` 0.92): cancers → 16 Po, 12 I paqartë, 3 Jo;
+    non-cancers → 1 Po, 10 I paqartë, 68 Jo; uncertain 22/110 = 20.0 %.
+- Latency, upload → result on this laptop's CPU, measured with `analyze_with_model`
+  (the app's code path: validation → model → triage), 20 val images, model already loaded,
+  nothing logged: ViT-B/16 median 232 ms, max 306 ms; ResNet-101 median 157 ms, max 310 ms.
+  Loading a checkpoint once at app start: ResNet-101 6.2 s, ViT-B/16 1.6 s. Grad-CAM
+  (ResNet-101, optional toggle) adds a median of 499 ms. On the same 20 images the laptop
+  reproduced the Colab probabilities exactly (max difference 0.0000).
+- KPIs on val (estimates; the final KPIs are measured on test once):
+  - recall ≥ 0.85: ViT-B/16 **met** (0.935); ResNet-101 **not met** (0.742);
+  - uncertain ≤ 20 %: both met (ViT-B/16 13.6 %; ResNet-101 20.0 %, exactly at the limit);
+  - latency < 3 s: both met;
+  - accuracy ~0.80: ViT-B/16 0.936, ResNet-101 0.882.
+- Best model on val, by recall and then accuracy: **ViT-B/16**. It is also best on precision,
+  F1 and AUC. The shape rule has the highest recall (1.000) only because it says "Po" for
+  108 of 110 images (accuracy 0.300).
+- App: `uv run streamlit run app/streamlit_app.py --server.headless true` →
+  `Local URL: http://localhost:8501`, `/_stcore/health` = ok, page HTTP 200. `AppTest` with
+  the real `artifacts/`: no exceptions; the sidebar lists `vit_b16 · 2026-12-16 00:48 ·
+  recall (val) 0.94` (selected by default), `resnet101 · 2026-12-16 00:45 · recall (val)
+  0.74` and the non-AI baseline; no "Modeli nuk është trajnuar ende" warning and no smoke
+  warning. (Times are the Colab file times, shown in local time.)
+- Docs: README KPI table and val comparison filled in from these runs; the test column stays
+  "nuk është matur ende".
+- Checks: `uv run ruff check .` → all checks passed; `uv run ruff format --check .` →
+  85 files already formatted; `uv run mypy` → no issues in 42 source files;
+  `uv run pytest` → 164 passed. `artifacts/bc.db` had the same SHA-256 before and after the
+  tests.
+- Open issues / decisions for the student:
+  - **Which model to present as final.** The plan names ResNet-101 as the primary model, but on
+    val ViT-B/16 is better on every metric and is the only one that meets recall ≥ 0.85.
+    Choosing on val is allowed. `bc evaluate --split val` already picked ViT-B/16 (highest
+    val AUC). Note: Grad-CAM in the app exists only for ResNet-101.
+  - The val values are optimistic (val chose the epoch and the thresholds), and with 31
+    positives one image changes recall by 3.2 points.
+  - Threshold rule (task 06) still to be confirmed.
 
 ## Human actions needed
-1. **Get the code into Colab.** Easiest, without GitHub: run
-   `uv run python scripts/make_colab_zip.py` in the project folder and upload
-   `breastcancer_colab.zip` when the notebook's second code cell asks for it (`REPO_URL`
-   empty). With GitHub: create an empty repository, run `git remote add origin <URL>` and
-   `git push -u origin main`, and put that URL in `REPO_URL`.
-2. **Open `notebooks/train_colab.ipynb` in Colab and run all** (Runtime → T4 GPU; add
-   `KAGGLE_USERNAME` and `KAGGLE_KEY` in Colab Secrets). Leave the final test cell commented
-   out until week 5.
-3. **Copy `artifacts/` back to the project folder** (unzip the downloaded `artifacts.zip` in the
-   project root, so it replaces `artifacts/`).
-4. **`make app` with the trained checkpoint.** Choose the ResNet-101 run in the sidebar. Then
-   update the KPI table in `README.md` and this file with the real numbers from
-   `artifacts/reports/compare_val.md`.
-- Also: confirm the threshold rule (task 06), complete the *(to complete)* rows in
-  `docs/AI_USAGE.md`, and in week 5 run the final test cell **once**.
+Done: code to Colab (zip), notebook run in Colab, `artifacts/` copied back, app checked with
+the trained checkpoints, KPI table filled in from val.
+1. **Decide the final model** (ViT-B/16 best on val; ResNet-101 primary in the plan) and
+   confirm the threshold rule (task 06).
+2. Complete the *(to complete)* rows in `docs/AI_USAGE.md`.
+3. **Week 5:** run the final test cell **once** (`bc evaluate --split test --final`), then put
+   the test values in the README KPI table and in this file.
 - VS Code: close the multi-root workspace (File → Close Workspace) and open only this folder
   (File → Open Folder), so the spec copy on the Desktop is not edited by mistake.

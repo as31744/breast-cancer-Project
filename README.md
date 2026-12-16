@@ -243,27 +243,43 @@ Hapet në shfletues (zakonisht `http://localhost:8501`).
   janë trajnuar.
 
 ## 12. KPI dhe rezultatet
-Vlerat përfundimtare maten **një herë**, në setin e testit, pas trajnimit në Colab. Deri
-atëherë shkruhet "nuk është matur ende".
+Modelet u trajnuan në Colab (GPU T4, 2026-12-15) mbi BUSI të vërtetë: 514 imazhe trajnimi,
+110 imazhe val. Vlerat përfundimtare maten **një herë**, në setin e testit (javën 5). Deri
+atëherë kolona e testit shkruan "nuk është matur ende".
 
-| KPI | Objektivi | Rezultati |
-|---|---|---|
-| Recall (Po) në test | ≥ 0.85 (KPI kryesor) | nuk është matur ende |
-| Saktësia (accuracy) në test | ~0.80 (vlerësim, jo premtim) | nuk është matur ende |
-| Koha: ngarkim → rezultat | < 3 s për imazh | nuk është matur ende me model të trajnuar¹ |
-| Shkalla e rasteve "I paqartë" | ≤ 20 % | nuk është matur ende |
+| KPI | Objektivi | ViT-B/16 (val) | ResNet-101 (val) | Test (përfundimtar) |
+|---|---|---|---|---|
+| Recall (Po), p ≥ 0.5 | ≥ 0.85 (KPI kryesor) | **0.935** ✔ | 0.742 ✘ | nuk është matur ende |
+| Saktësia (accuracy) | ~0.80 (vlerësim, jo premtim) | 0.936 | 0.882 | nuk është matur ende |
+| Shkalla e rasteve "I paqartë" | ≤ 20 % | 13.6 % ✔ | 20.0 % ✔ (në kufi) | nuk është matur ende |
+| Koha: ngarkim → rezultat¹ | < 3 s për imazh | mediana 232 ms, maks. 306 ms ✔ | mediana 157 ms, maks. 310 ms ✔ | nuk varet nga seti |
 
-¹ Matje paraprake në CPU-në e laptopit, me checkpoint-et smoke (koha nuk varet nga peshat):
-ResNet-101 ≈ 160–210 ms, ViT-B/16 ≈ 250 ms, Baza pa IA ≈ 30 ms për imazh.
+Pragjet dhe epoka më e mirë u zgjodhën në val, prandaj vlerat e val-it janë optimiste.
+Vlera që vlen për raportin është ajo e testit.
 
-**Rezultatet e matura deri tani: BUSI val (110 imazhe), baza pa IA**
+Me pragjet e rregulluara në val, secili model e quan "Jo" 3 nga 31 kancerat e val-it
+(28 nga 31, pra 90.3 %, nuk quhen "Jo"). ViT-B/16: 18 "Po" dhe 10 "I paqartë";
+ResNet-101: 16 "Po" dhe 12 "I paqartë". Pragjet: ViT-B/16 `T_LOW` 0.58 / `T_HIGH` 0.98,
+ResNet-101 `T_LOW` 0.17 / `T_HIGH` 0.92.
 
-| Metoda | Recall (Po) | Precision | Accuracy | F1 | AUC |
-|---|---|---|---|---|---|
-| Klasa më e shpeshtë (gjithmonë "Jo") | 0.000 | n/a | 0.718 | 0.000 | 0.500 |
-| Rregulli i formës | 1.000 | 0.287 | 0.300 | 0.446 | 0.443 |
-| ResNet-101 | nuk është matur ende | | | | |
-| ViT-B/16 | nuk është matur ende | | | | |
+¹ E matur në CPU-në e laptopit me checkpoint-et e trajnuara, me të njëjtin kod si aplikacioni
+(validim → model → pragje), në 20 imazhe val, me modelin e ngarkuar. Ngarkimi i modelit bëhet
+një herë, kur hapet aplikacioni (≈ 6 s ResNet-101, ≈ 2 s ViT-B/16). Grad-CAM shton ≈ 0.5 s.
+
+**Krahasimi në BUSI val (110 imazhe, 31 "Po")**, nga `uv run bc compare --split val`
+(`artifacts/reports/compare_val.md`):
+
+| Metoda | Recall (Po) | Precision | Accuracy | F1 | AUC | "I paqartë" |
+|---|---|---|---|---|---|---|
+| Klasa më e shpeshtë (gjithmonë "Jo") | 0.000 | n/a | 0.718 | 0.000 | 0.500 | 0.000 |
+| Rregulli i formës | 1.000 | 0.287 | 0.300 | 0.446 | 0.443 | 0.000 |
+| ResNet-101 | 0.742 | 0.821 | 0.882 | 0.780 | 0.953 | 0.200 |
+| ViT-B/16 | **0.935** | **0.853** | **0.936** | **0.892** | **0.973** | 0.136 |
+
+ViT-B/16 është më i miri në val sipas recall-it dhe saktësisë, dhe i mund të dyja bazat pa IA
+në saktësi, F1 dhe AUC. Rregulli i formës ka recall 1.000 vetëm sepse thotë "Po" pothuajse
+gjithmonë. ResNet-101 (modeli kryesor në plan) u ndal nga early stopping pas 6 epokash
+(epoka më e mirë: 3) dhe nuk e arrin recall 0.85 me pragun 0.5.
 
 Rregulli i formës u ndërtua për imazhet sintetike. Në ultrazë reale pothuajse çdo imazh ka zona
 të errëta dhe të parregullta, prandaj ai thotë "Po" pothuajse gjithmonë (77 alarme të rreme nga

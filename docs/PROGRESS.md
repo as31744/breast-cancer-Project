@@ -385,6 +385,18 @@ All eight tasks are implemented, tested and committed (ruff OK, mypy OK on 42 fi
   can be compared on the same val split. Picking among more val runs makes the val numbers a
   little more optimistic; the test split stays the judge.
 
+### 2026-12-23 — GitHub repository
+- The student created `https://github.com/as31744/breast-cancer-Project` (empty). Until now
+  the project was tracked only in the local git repository (18 commits, 2026-12-08 to
+  2026-12-16, one or more per task).
+- Before the first push, attribution trailer lines were removed from all 18 commit messages
+  at the student's request (`git filter-branch --msg-filter`). Trees, authors and dates were
+  checked to be identical before and after; nothing else changed.
+- Annotated tags on the existing commits: `task-01` … `task-08` (last commit of each task)
+  and `colab-run-1` (Colab run-1 results). README section 17 explains the history: local git
+  from the start, GitHub repository opened on 2026-12-23, real commit dates.
+- Pushed `main` and the tags to `origin`. From now on, each step is pushed after its commit.
+
 ## Human actions needed
 Done: code to Colab (zip), notebook run in Colab, `artifacts/` copied back, app checked with
 the trained checkpoints, KPI table filled in from val.

@@ -29,6 +29,7 @@ shënohet **I paqartë** që radiologu ta shikojë me kujdes të veçantë.
 14. [Privatësia](#14-privatësia)
 15. [Përdorimi i IA-së në këtë projekt](#15-përdorimi-i-ia-së-në-këtë-projekt)
 16. [Struktura e projektit](#16-struktura-e-projektit)
+17. [Historia e zhvillimit (git)](#17-historia-e-zhvillimit-git)
 
 ---
 
@@ -334,3 +335,23 @@ shkruhen "nuk është matur ende". Deklarata e plotë, që e plotëson studentja
 ├─ data/        (jo në git)      raw/, processed/, synthetic/
 └─ artifacts/   (jo në git)      checkpoints/, reports/, evidence/, bc.db
 ```
+
+## 17. Historia e zhvillimit (git)
+Projekti u ndoq me git lokalisht që nga commit-i i parë (8 dhjetor 2026), me një ose më shumë
+commit-e për çdo task (Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`). Repo-ja në
+GitHub u hap më 23 dhjetor 2026, dhe e gjithë historia lokale u dërgua atëherë me një push.
+Datat e commit-eve janë ato reale të punës lokale. Etiketat (tags) shënojnë fundin e çdo hapi:
+
+| Etiketa | Hapi |
+|---|---|
+| `task-01` | skeleti i projektit: uv, ruff, mypy, pytest, pre-commit, CI |
+| `task-02` | modeli i të dhënave: SQLite, repository, `bc db` |
+| `task-03` | të dhënat sintetike dhe dy bazat pa IA |
+| `task-04` | BUSI: shkarkimi, ingest, dublikatat, ndarja 70 / 15 / 15 |
+| `task-05` | ResNet-101, ViT-B/16 dhe cikli i trajnimit |
+| `task-06` | vlerësimi, pragjet, krahasimi, Grad-CAM |
+| `task-07` | aplikacioni Streamlit |
+| `task-08` | notebook-u për Colab dhe dokumentet |
+| `colab-run-1` | rezultatet e trajnimit 1 në Colab (BUSI val) |
+
+Nga tani çdo hap dërgohet në GitHub menjëherë pas commit-it.

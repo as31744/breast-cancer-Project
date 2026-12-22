@@ -396,6 +396,9 @@ All eight tasks are implemented, tested and committed (ruff OK, mypy OK on 42 fi
   and `colab-run-1` (Colab run-1 results). README section 17 explains the history: local git
   from the start, GitHub repository opened on 2026-12-23, real commit dates.
 - Pushed `main` and the tags to `origin`. From now on, each step is pushed after its commit.
+  `git ls-remote origin` → remote `main` = local `main` (`932374d`), all 9 tags present.
+- GitHub Actions CI on `932374d` (run 51197991010): **success**. Every step passed: install
+  dependencies; lint, type check, tests; no data, checkpoints, databases or secrets tracked.
 
 ## Human actions needed
 Done: code to Colab (zip), notebook run in Colab, `artifacts/` copied back, app checked with
